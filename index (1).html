@@ -1,0 +1,1680 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Inventory Pro - Sistema de Gestión de Inventarios</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@0.454.0/dist/umd/lucide.min.js"></script>
+    <style>
+      body {
+        font-family: Inter, system-ui, -apple-system, sans-serif;
+      }
+    </style>
+  </head>
+  <body class="bg-slate-50 text-slate-900">
+    <div id="root"></div>
+
+    <script type="text/babel">
+      const { useState, useEffect } = React;
+
+      function useLocalStorage(key, initialValue) {
+        const [value, setValue] = useState(() => {
+          try {
+            const saved = window.localStorage.getItem(key);
+            return saved !== null ? JSON.parse(saved) : initialValue;
+          } catch (err) {
+            console.warn('Error leyendo localStorage:', key, err);
+            return initialValue;
+          }
+        });
+
+        useEffect(() => {
+          try {
+            if (value === null || value === undefined) {
+              window.localStorage.removeItem(key);
+            } else {
+              window.localStorage.setItem(key, JSON.stringify(value));
+            }
+          } catch (err) {
+            console.warn('Error guardando en localStorage:', key, err);
+          }
+        }, [key, value]);
+
+        return [value, setValue];
+      }
+
+      function createLucideIcon(iconName) {
+        return function LucideIcon({ size = 24, color = 'currentColor', strokeWidth = 2, className = '', ...props }) {
+          const iconData = window.lucide && window.lucide.icons && window.lucide.icons[iconName];
+          if (!iconData) return null;
+
+          const nodes = Array.isArray(iconData) && iconData[0] === 'svg' ? iconData[2] : iconData;
+
+          const renderNode = (node, idx) => {
+            const [tag, attrs, children] = node;
+            const reactAttrs = { key: idx };
+            for (const [k, v] of Object.entries(attrs || {})) {
+              const camelKey = k.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+              reactAttrs[camelKey] = v;
+            }
+            return React.createElement(
+              tag,
+              reactAttrs,
+              Array.isArray(children) ? children.map((c, i) => renderNode(c, i)) : null
+            );
+          };
+
+          return React.createElement(
+            'svg',
+            {
+              xmlns: 'http://www.w3.org/2000/svg',
+              width: size,
+              height: size,
+              viewBox: '0 0 24 24',
+              fill: 'none',
+              stroke: color,
+              strokeWidth: strokeWidth,
+              strokeLinecap: 'round',
+              strokeLinejoin: 'round',
+              className: className,
+              ...props,
+            },
+            Array.isArray(nodes) ? nodes.map((node, i) => renderNode(node, i)) : null
+          );
+        };
+      }
+
+const AlertTriangle = createLucideIcon('AlertTriangle');
+const BarChart3 = createLucideIcon('BarChart3');
+const Building2 = createLucideIcon('Building2');
+const CheckCircle2 = createLucideIcon('CheckCircle2');
+const ClipboardList = createLucideIcon('ClipboardList');
+const Clock = createLucideIcon('Clock');
+const DollarSign = createLucideIcon('DollarSign');
+const FilePlus2 = createLucideIcon('FilePlus2');
+const History = createLucideIcon('History');
+const LayoutDashboard = createLucideIcon('LayoutDashboard');
+const Lock = createLucideIcon('Lock');
+const LogIn = createLucideIcon('LogIn');
+const LogOut = createLucideIcon('LogOut');
+const Mail = createLucideIcon('Mail');
+const MessageSquarePlus = createLucideIcon('MessageSquarePlus');
+const Package = createLucideIcon('Package');
+const Phone = createLucideIcon('Phone');
+const Plus = createLucideIcon('Plus');
+const Save = createLucideIcon('Save');
+const Search = createLucideIcon('Search');
+const SearchCheck = createLucideIcon('SearchCheck');
+const Send = createLucideIcon('Send');
+const ShieldCheck = createLucideIcon('ShieldCheck');
+const TrendingUp = createLucideIcon('TrendingUp');
+const User = createLucideIcon('User');
+const UserCircle = createLucideIcon('UserCircle');
+const UserPlus = createLucideIcon('UserPlus');
+
+// ===== src/data/mockData.js =====
+const initialUsers = [
+  {
+    id: 'USR-001',
+    nombre: 'Carlos Mendoza Ruiz',
+    email: 'admin@inventorypro.com',
+    password: 'admin123',
+    rol: 'Admin',
+    departamento: 'TI y Sistemas',
+    telefono: '6311002030',
+    activo: true,
+    fechaRegistro: '2026-01-10',
+  },
+  {
+    id: 'USR-002',
+    nombre: 'Ana Sofia Lopez',
+    email: 'ana.lopez@inventorypro.com',
+    password: 'user123',
+    rol: 'Almacenista',
+    departamento: 'Almacen General',
+    telefono: '6311002031',
+    activo: true,
+    fechaRegistro: '2026-01-12',
+  },
+  {
+    id: 'USR-003',
+    nombre: 'Luis Fernando Garcia',
+    email: 'luis.garcia@inventorypro.com',
+    password: 'user123',
+    rol: 'Tecnico',
+    departamento: 'Soporte Tecnico',
+    telefono: '6311002032',
+    activo: true,
+    fechaRegistro: '2026-01-15',
+  },
+  {
+    id: 'USR-004',
+    nombre: 'Maria Elena Torres',
+    email: 'maria.torres@inventorypro.com',
+    password: 'user123',
+    rol: 'Solicitante',
+    departamento: 'Operaciones',
+    telefono: '6311002033',
+    activo: true,
+    fechaRegistro: '2026-01-18',
+  },
+  {
+    id: 'USR-005',
+    nombre: 'Elena Cruz Morales',
+    email: 'elena.cruz@inventorypro.com',
+    password: 'user123',
+    rol: 'Tecnico',
+    departamento: 'Mantenimiento',
+    telefono: '6311002035',
+    activo: true,
+    fechaRegistro: '2026-02-01',
+  },
+];
+const initialInventario = [
+  { sku: 'INV-001', nombre: 'Laptop Dell Latitude 5440', categoria: 'Computo', ubicacion: 'Almacen A - Estante 1', stockActual: 12, stockMinimo: 5, estado: 'Disponible', costoUnitario: 18500 },
+  { sku: 'INV-002', nombre: 'Switch Cisco Catalyst 2960', categoria: 'Redes', ubicacion: 'Rack Redes - Lab 2', stockActual: 4, stockMinimo: 2, estado: 'Disponible', costoUnitario: 12400 },
+  { sku: 'INV-003', nombre: 'Proyector Epson PowerLite', categoria: 'Audiovisual', ubicacion: 'Almacen B - Estante 3', stockActual: 3, stockMinimo: 2, estado: 'En Uso', costoUnitario: 9800 },
+  { sku: 'INV-004', nombre: 'Kit Multimetro Fluke 117', categoria: 'Herramientas', ubicacion: 'Laboratorio IoT', stockActual: 2, stockMinimo: 3, estado: 'Mantenimiento', costoUnitario: 4600 },
+  { sku: 'INV-005', nombre: 'Impresora Termica Zebra ZD421', categoria: 'Perifericos', ubicacion: 'Almacen General', stockActual: 6, stockMinimo: 2, estado: 'Disponible', costoUnitario: 7900 },
+  { sku: 'INV-006', nombre: 'Escaner Codigo de Barras Honeywell', categoria: 'Perifericos', ubicacion: 'Recepcion Almacen', stockActual: 8, stockMinimo: 4, estado: 'Disponible', costoUnitario: 3200 },
+  { sku: 'INV-007', nombre: 'UPS APC Back-UPS 1500VA', categoria: 'Energia', ubicacion: 'Cuarto de Servidores', stockActual: 1, stockMinimo: 3, estado: 'Mantenimiento', costoUnitario: 5400 },
+  { sku: 'INV-008', nombre: 'Monitor LG UltraWide 29"', categoria: 'Computo', ubicacion: 'Almacen A - Estante 2', stockActual: 9, stockMinimo: 4, estado: 'Disponible', costoUnitario: 6100 },
+];
+const initialSolicitudes = [
+  {
+    folio: 'SOL-2026-001',
+    titulo: 'Prestamo de 2 laptops para capacitacion',
+    tipo: 'Prestamo',
+    descripcion: 'Se requieren 2 laptops con Office instalado para curso interno.',
+    solicitante: 'maria.torres@inventorypro.com',
+    asignado: 'ana.lopez@inventorypro.com',
+    skuRef: 'INV-001',
+    cantidad: 2,
+    prioridad: 'Alta',
+    estatus: 'Completada',
+    fechaCreacion: '2026-11-10',
+    fechaLimite: '2026-11-12',
+  },
+  {
+    folio: 'SOL-2026-002',
+    titulo: 'Falla en calibracion de multimetro',
+    tipo: 'Reporte Falla',
+    descripcion: 'El multimetro Fluke arroja lecturas intermitentes en voltaje DC.',
+    solicitante: 'maria.torres@inventorypro.com',
+    asignado: 'luis.garcia@inventorypro.com',
+    skuRef: 'INV-004',
+    cantidad: 1,
+    prioridad: 'Critica',
+    estatus: 'En Proceso',
+    fechaCreacion: '2026-11-24',
+    fechaLimite: '2026-11-26',
+  },
+  {
+    folio: 'SOL-2026-003',
+    titulo: 'Reposicion de baterias UPS',
+    tipo: 'Mantenimiento',
+    descripcion: 'El UPS de servidores presenta alerta de bateria baja.',
+    solicitante: 'maria.torres@inventorypro.com',
+    asignado: 'elena.cruz@inventorypro.com',
+    skuRef: 'INV-007',
+    cantidad: 2,
+    prioridad: 'Critica',
+    estatus: 'Pendiente',
+    fechaCreacion: '2026-11-29',
+    fechaLimite: '2026-12-02',
+  },
+  {
+    folio: 'SOL-2026-004',
+    titulo: 'Solicitud de escaner para inventario anual',
+    tipo: 'Prestamo',
+    descripcion: 'Se necesita escaner inalambrico para conteo ciclico de diciembre.',
+    solicitante: 'ana.lopez@inventorypro.com',
+    asignado: 'ana.lopez@inventorypro.com',
+    skuRef: 'INV-006',
+    cantidad: 2,
+    prioridad: 'Media',
+    estatus: 'En Revision',
+    fechaCreacion: '2026-11-28',
+    fechaLimite: '2026-12-03',
+  },
+  {
+    folio: 'SOL-2026-005',
+    titulo: 'Instalacion de impresora de etiquetas',
+    tipo: 'Servicio',
+    descripcion: 'Configurar impresora Zebra en estacion de embarques.',
+    solicitante: 'maria.torres@inventorypro.com',
+    asignado: 'luis.garcia@inventorypro.com',
+    skuRef: 'INV-005',
+    cantidad: 1,
+    prioridad: 'Alta',
+    estatus: 'En Proceso',
+    fechaCreacion: '2026-11-27',
+    fechaLimite: '2026-12-01',
+  },
+];
+const initialSeguimiento = [
+  { id: 'SEG-001', folio: 'SOL-2026-001', autor: 'ana.lopez@inventorypro.com', estatusAnterior: 'Pendiente', estatusNuevo: 'En Proceso', comentario: 'Equipos verificados y formateados para entrega.', interno: false, fecha: '2026-11-10 13:00' },
+  { id: 'SEG-002', folio: 'SOL-2026-001', autor: 'ana.lopez@inventorypro.com', estatusAnterior: 'En Proceso', estatusNuevo: 'Completada', comentario: 'Equipos entregados con vale firmado.', interno: false, fecha: '2026-11-11 09:30' },
+  { id: 'SEG-003', folio: 'SOL-2026-002', autor: 'luis.garcia@inventorypro.com', estatusAnterior: 'Pendiente', estatusNuevo: 'En Proceso', comentario: 'Fusible interno danado, solicitando refaccion.', interno: true, fecha: '2026-11-24 15:10' },
+  { id: 'SEG-004', folio: 'SOL-2026-005', autor: 'luis.garcia@inventorypro.com', estatusAnterior: 'Pendiente', estatusNuevo: 'En Proceso', comentario: 'Drivers instalados; pendiente prueba de impresion.', interno: false, fecha: '2026-11-29 11:45' },
+];
+const initialHistorial = [
+  { id: 'LOG-001', folio: 'SOL-2026-001', admin: 'admin@inventorypro.com', accion: 'Asignacion', valorAnterior: 'Sin asignar', valorNuevo: 'ana.lopez@inventorypro.com', motivo: 'Responsable de prestamos en almacen', fecha: '2026-11-10 09:15' },
+  { id: 'LOG-002', folio: 'SOL-2026-002', admin: 'admin@inventorypro.com', accion: 'Cambio Prioridad', valorAnterior: 'Media', valorNuevo: 'Critica', motivo: 'Equipo indispensable para laboratorio', fecha: '2026-11-24 11:45' },
+  { id: 'LOG-003', folio: 'SOL-2026-003', admin: 'admin@inventorypro.com', accion: 'Asignacion', valorAnterior: 'Sin asignar', valorNuevo: 'elena.cruz@inventorypro.com', motivo: 'Atencion a respaldos de energia', fecha: '2026-11-29 08:30' },
+];
+const initialMetricas = [
+  { periodo: '2026-09', departamento: 'Operaciones', total: 18, completadas: 16, pendientes: 2, horasPromedio: 14.5, sla: 88.9, valorInventario: 245000 },
+  { periodo: '2026-09', departamento: 'Laboratorio', total: 12, completadas: 11, pendientes: 1, horasPromedio: 10.2, sla: 91.7, valorInventario: 132000 },
+  { periodo: '2026-10', departamento: 'Operaciones', total: 22, completadas: 20, pendientes: 2, horasPromedio: 12.0, sla: 90.9, valorInventario: 258000 },
+  { periodo: '2026-10', departamento: 'Laboratorio', total: 15, completadas: 14, pendientes: 1, horasPromedio: 9.8, sla: 93.3, valorInventario: 141000 },
+  { periodo: '2026-11', departamento: 'Operaciones', total: 25, completadas: 21, pendientes: 4, horasPromedio: 11.4, sla: 84.0, valorInventario: 272000 },
+  { periodo: '2026-11', departamento: 'Almacen General', total: 19, completadas: 18, pendientes: 1, horasPromedio: 6.5, sla: 94.7, valorInventario: 310000 },
+];
+// ===== src/components/Sidebar.jsx =====
+function Sidebar({ activeModule, setActiveModule, currentUser, onLogout }) {
+  const navItems = [
+    { id: 'dashboard', label: 'B) Dashboard', icon: LayoutDashboard },
+    { id: 'inventario', label: 'Catálogo Inventario', icon: Package },
+    { id: 'solicitudes', label: 'C) Solicitudes', icon: FilePlus2 },
+    { id: 'seguimiento', label: 'D) Seguimiento', icon: SearchCheck },
+    { id: 'admin', label: 'E) Administración', icon: ShieldCheck },
+    { id: 'reportes', label: 'F) Reportes', icon: BarChart3 },
+    { id: 'perfil', label: 'A) Mi Perfil', icon: UserCircle },
+  ];
+
+  return (
+    <aside className="w-64 bg-slate-900 text-slate-100 min-h-screen flex flex-col justify-between p-4">
+      <div>
+        <div className="flex items-center gap-3 px-2 py-4 border-b border-slate-800">
+          <div className="bg-blue-600 p-2 rounded-lg">
+            <Package className="w-6 h-6 text-white" />
+          </div>
+          <div>
+            <h1 className="font-bold text-lg tracking-tight">INVENTORY PRO</h1>
+            <p className="text-xs text-slate-400">Gestión de Inventarios</p>
+          </div>
+        </div>
+
+        <nav className="mt-6 space-y-1">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeModule === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setActiveModule(item.id)}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition ${
+                  isActive
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
+      <div className="border-t border-slate-800 pt-4">
+        <div className="px-2 mb-3">
+          <p className="text-sm font-semibold truncate">{currentUser.nombre}</p>
+          <p className="text-xs text-slate-400">{currentUser.rol} · {currentUser.departamento}</p>
+        </div>
+        <button
+          onClick={onLogout}
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm bg-slate-800 hover:bg-red-600 text-slate-200 transition"
+        >
+          <LogOut className="w-4 h-4" />
+          Cerrar sesión
+        </button>
+      </div>
+    </aside>
+  );
+}
+// ===== src/pages/AuthPage.jsx =====
+function AuthPage({ users, onLogin, onRegister }) {
+  const [mode, setMode] = useState('login');
+
+  // Login form state (separate from signup so credentials never leak between tabs)
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+
+  // Signup form state
+  const [signupNombre, setSignupNombre] = useState('');
+  const [signupEmail, setSignupEmail] = useState('');
+  const [signupPassword, setSignupPassword] = useState('');
+  const [signupConfirmPassword, setSignupConfirmPassword] = useState('');
+  const [signupDepartamento, setSignupDepartamento] = useState('Operaciones');
+  const [signupTelefono, setSignupTelefono] = useState('');
+  const [signupRol, setSignupRol] = useState('Solicitante');
+
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  const switchMode = (newMode) => {
+    setMode(newMode);
+    setError('');
+    setSuccess('');
+  };
+
+  const handleLoginSubmit = (e) => {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+
+    const cleanEmail = loginEmail.trim().toLowerCase();
+    if (!cleanEmail || !loginPassword) {
+      setError('Ingresa tu correo electrónico y contraseña.');
+      return;
+    }
+
+    const found = users.find((u) => u.email.toLowerCase() === cleanEmail);
+    if (!found) {
+      setError('No existe una cuenta registrada con ese correo.');
+      return;
+    }
+
+    if (found.password !== loginPassword) {
+      setError('Contraseña incorrecta. Verifica tus datos.');
+      return;
+    }
+
+    if (!found.activo) {
+      setError('Tu cuenta está desactivada. Contacta al administrador.');
+      return;
+    }
+
+    onLogin(found);
+  };
+
+  const handleSignupSubmit = (e) => {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+
+    const cleanName = signupNombre.trim();
+    const cleanEmail = signupEmail.trim().toLowerCase();
+
+    if (!cleanName || !cleanEmail || !signupPassword || !signupConfirmPassword) {
+      setError('Completa todos los campos obligatorios para registrarte.');
+      return;
+    }
+
+    if (!cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+      setError('Ingresa un correo electrónico válido.');
+      return;
+    }
+
+    if (signupPassword.length < 6) {
+      setError('La contraseña debe tener al menos 6 caracteres.');
+      return;
+    }
+
+    if (signupPassword !== signupConfirmPassword) {
+      setError('Las contraseñas no coinciden.');
+      return;
+    }
+
+    const alreadyExists = users.some((u) => u.email.toLowerCase() === cleanEmail);
+    if (alreadyExists) {
+      setError('Ese correo ya está registrado. Inicia sesión o usa otro correo.');
+      return;
+    }
+
+    const newUser = {
+      id: `USR-${String(users.length + 1).padStart(3, '0')}`,
+      nombre: cleanName,
+      email: cleanEmail,
+      password: signupPassword,
+      rol: signupRol,
+      departamento: signupDepartamento.trim() || 'Operaciones',
+      telefono: signupTelefono.trim() || '6310000000',
+      activo: true,
+      fechaRegistro: new Date().toISOString().slice(0, 10),
+    };
+
+    onRegister(newUser);
+  };
+
+  const handleDemoLogin = () => {
+    const adminUser = users[0];
+    if (adminUser) {
+      onLogin(adminUser);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-8">
+        <div className="flex flex-col items-center mb-6">
+          <div className="bg-blue-600 p-3 rounded-xl mb-3">
+            <Package className="w-8 h-8 text-white" />
+          </div>
+          <h1 className="text-2xl font-bold text-slate-900">INVENTORY PRO</h1>
+          <p className="text-sm text-slate-500">
+            {mode === 'login' ? 'Módulo A: Inicio de Sesión' : 'Módulo A: Registro de Nuevo Usuario'}
+          </p>
+        </div>
+
+        <div className="flex bg-slate-100 rounded-lg p-1 mb-6">
+          <button
+            type="button"
+            onClick={() => switchMode('login')}
+            className={`flex-1 py-2 text-sm font-medium rounded-md transition flex items-center justify-center gap-1.5 ${
+              mode === 'login' ? 'bg-white shadow text-blue-600' : 'text-slate-600'
+            }`}
+          >
+            <LogIn className="w-4 h-4" />
+            Iniciar Sesión
+          </button>
+          <button
+            type="button"
+            onClick={() => switchMode('register')}
+            className={`flex-1 py-2 text-sm font-medium rounded-md transition flex items-center justify-center gap-1.5 ${
+              mode === 'register' ? 'bg-white shadow text-blue-600' : 'text-slate-600'
+            }`}
+          >
+            <UserPlus className="w-4 h-4" />
+            Registrarse
+          </button>
+        </div>
+
+        {error && (
+          <div className="mb-4 p-3 rounded-lg bg-red-50 text-red-700 text-sm border border-red-200">
+            {error}
+          </div>
+        )}
+
+        {success && (
+          <div className="mb-4 p-3 rounded-lg bg-emerald-50 text-emerald-700 text-sm border border-emerald-200">
+            {success}
+          </div>
+        )}
+
+        {mode === 'login' ? (
+          <form onSubmit={handleLoginSubmit} className="space-y-4">
+            <div>
+              <label htmlFor="login-email" className="block text-xs font-semibold text-slate-600 mb-1">
+                Correo electrónico
+              </label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                <input
+                  id="login-email"
+                  name="email"
+                  type="email"
+                  required
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  placeholder="usuario@inventorypro.com"
+                  className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="login-password" className="block text-xs font-semibold text-slate-600 mb-1">
+                Contraseña
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                <input
+                  id="login-password"
+                  name="password"
+                  type="password"
+                  required
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg text-sm transition"
+            >
+              Entrar al sistema
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDemoLogin}
+              className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium py-2 rounded-lg text-xs transition"
+            >
+              Acceso rápido como Admin (Demo)
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleSignupSubmit} className="space-y-3.5">
+            <div>
+              <label htmlFor="signup-name" className="block text-xs font-semibold text-slate-600 mb-1">
+                Nombre completo *
+              </label>
+              <div className="relative">
+                <User className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                <input
+                  id="signup-name"
+                  name="nombre"
+                  type="text"
+                  required
+                  value={signupNombre}
+                  onChange={(e) => setSignupNombre(e.target.value)}
+                  placeholder="Ej. Ana María López"
+                  className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="signup-email" className="block text-xs font-semibold text-slate-600 mb-1">
+                Correo electrónico *
+              </label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                <input
+                  id="signup-email"
+                  name="email"
+                  type="email"
+                  required
+                  value={signupEmail}
+                  onChange={(e) => setSignupEmail(e.target.value)}
+                  placeholder="nuevo.usuario@correo.com"
+                  className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="signup-department" className="block text-xs font-semibold text-slate-600 mb-1">
+                  Departamento
+                </label>
+                <div className="relative">
+                  <Building2 className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                  <input
+                    id="signup-department"
+                    name="departamento"
+                    type="text"
+                    value={signupDepartamento}
+                    onChange={(e) => setSignupDepartamento(e.target.value)}
+                    className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm outline-none"
+                  />
+                </div>
+              </div>
+              <div>
+                <label htmlFor="signup-phone" className="block text-xs font-semibold text-slate-600 mb-1">
+                  Teléfono
+                </label>
+                <div className="relative">
+                  <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                  <input
+                    id="signup-phone"
+                    name="telefono"
+                    type="tel"
+                    value={signupTelefono}
+                    onChange={(e) => setSignupTelefono(e.target.value)}
+                    placeholder="6311234567"
+                    className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="signup-role" className="block text-xs font-semibold text-slate-600 mb-1">
+                Rol solicitado
+              </label>
+              <select
+                id="signup-role"
+                name="rol"
+                value={signupRol}
+                onChange={(e) => setSignupRol(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none bg-white"
+              >
+                <option value="Solicitante">Solicitante</option>
+                <option value="Almacenista">Almacenista</option>
+                <option value="Tecnico">Técnico</option>
+                <option value="Admin">Administrador</option>
+              </select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="signup-password" className="block text-xs font-semibold text-slate-600 mb-1">
+                  Contraseña *
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                  <input
+                    id="signup-password"
+                    name="password"
+                    type="password"
+                    required
+                    minLength={6}
+                    value={signupPassword}
+                    onChange={(e) => setSignupPassword(e.target.value)}
+                    placeholder="Mín. 6 caracteres"
+                    className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                  />
+                </div>
+              </div>
+              <div>
+                <label htmlFor="signup-confirm-password" className="block text-xs font-semibold text-slate-600 mb-1">
+                  Confirmar *
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                  <input
+                    id="signup-confirm-password"
+                    name="confirmPassword"
+                    type="password"
+                    required
+                    minLength={6}
+                    value={signupConfirmPassword}
+                    onChange={(e) => setSignupConfirmPassword(e.target.value)}
+                    placeholder="Repite contraseña"
+                    className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg text-sm transition"
+            >
+              Crear cuenta nueva
+            </button>
+          </form>
+        )}
+
+        <p className="text-xs text-slate-400 text-center mt-5">
+          Demo Admin: admin@inventorypro.com / admin123
+        </p>
+      </div>
+    </div>
+  );
+}
+// ===== src/pages/PerfilPage.jsx =====
+function PerfilPage({ currentUser, onUpdateUser, onResetData }) {
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [nombre, setNombre] = useState(currentUser.nombre);
+  const [departamento, setDepartamento] = useState(currentUser.departamento);
+  const [telefono, setTelefono] = useState(currentUser.telefono);
+  const [saved, setSaved] = useState(false);
+
+  const handleSave = (e) => {
+    e.preventDefault();
+    onUpdateUser({ ...currentUser, nombre, departamento, telefono });
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2500);
+  };
+
+  return (
+    <div className="max-w-2xl space-y-6">
+      <div>
+        <h2 className="text-2xl font-bold text-slate-900">Módulo A: Perfil de Usuario</h2>
+        <p className="text-sm text-slate-500">Actualiza tu información personal y credenciales de acceso.</p>
+      </div>
+
+      <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+        <div className="flex items-center gap-4 pb-6 border-b border-slate-100">
+          <div className="bg-blue-100 text-blue-700 p-4 rounded-full">
+            <UserCircle className="w-10 h-10" />
+          </div>
+          <div>
+            <h3 className="font-bold text-lg">{currentUser.nombre}</h3>
+            <p className="text-sm text-slate-500">{currentUser.email}</p>
+            <span className="inline-block mt-1 px-2.5 py-0.5 text-xs font-semibold rounded-full bg-blue-50 text-blue-700">
+              Rol: {currentUser.rol}
+            </span>
+          </div>
+        </div>
+
+        <form onSubmit={handleSave} className="mt-6 space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Nombre completo</label>
+            <input
+              type="text"
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value)}
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+            />
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Departamento</label>
+              <input
+                type="text"
+                value={departamento}
+                onChange={(e) => setDepartamento(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Teléfono</label>
+              <input
+                type="text"
+                value={telefono}
+                onChange={(e) => setTelefono(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 pt-2">
+            <button
+              type="submit"
+              className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold"
+            >
+              <Save className="w-4 h-4" />
+              Guardar cambios
+            </button>
+            {saved && (
+              <span className="inline-flex items-center gap-1 text-sm text-emerald-600 font-medium">
+                <CheckCircle2 className="w-4 h-4" /> Perfil actualizado
+              </span>
+            )}
+          </div>
+        </form>
+      </div>
+
+      <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3">
+        <h3 className="font-bold text-slate-900">Almacenamiento Local (Navegador)</h3>
+        <p className="text-sm text-slate-500">
+          Todos los cambios en usuarios, inventario, solicitudes, seguimiento e historial se guardan automáticamente en el <code className="bg-slate-100 px-1.5 py-0.5 rounded text-xs">localStorage</code> de este navegador.
+        </p>
+        <div className="pt-1 flex flex-wrap items-center gap-3">
+          {!confirmReset ? (
+            <button
+              type="button"
+              onClick={() => setConfirmReset(true)}
+              className="px-4 py-2 rounded-lg text-sm font-semibold border border-red-200 text-red-600 hover:bg-red-50 transition"
+            >
+              Restaurar datos iniciales
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  onResetData();
+                  setConfirmReset(false);
+                }}
+                className="px-4 py-2 rounded-lg text-sm font-semibold bg-red-600 hover:bg-red-700 text-white transition"
+              >
+                Confirmar borrado y restaurar demo
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmReset(false)}
+                className="px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 transition"
+              >
+                Cancelar
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+// ===== src/pages/DashboardPage.jsx =====
+function DashboardPage({ solicitudes, inventario, onNavigate }) {
+  const totalSol = solicitudes.length;
+  const pendientes = solicitudes.filter((s) => s.estatus === 'Pendiente' || s.estatus === 'En Revision').length;
+  const enProceso = solicitudes.filter((s) => s.estatus === 'En Proceso').length;
+  const completadas = solicitudes.filter((s) => s.estatus === 'Completada').length;
+  const stockBajo = inventario.filter((i) => i.stockActual <= i.stockMinimo);
+
+  const kpis = [
+    { label: 'Total Solicitudes', value: totalSol, icon: ClipboardList, color: 'bg-blue-50 text-blue-600' },
+    { label: 'Pendientes / Revisión', value: pendientes, icon: Clock, color: 'bg-amber-50 text-amber-600' },
+    { label: 'En Proceso', value: enProceso, icon: Package, color: 'bg-indigo-50 text-indigo-600' },
+    { label: 'Completadas', value: completadas, icon: CheckCircle2, color: 'bg-emerald-50 text-emerald-600' },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900">Módulo B: Dashboard General</h2>
+          <p className="text-sm text-slate-500">Resumen de solicitudes activas, estadísticas y alertas de inventario.</p>
+        </div>
+        <button
+          onClick={() => onNavigate('solicitudes')}
+          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold"
+        >
+          + Nueva Solicitud
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {kpis.map((k) => {
+          const Icon = k.icon;
+          return (
+            <div key={k.label} className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold text-slate-500 uppercase">{k.label}</p>
+                <p className="text-3xl font-bold text-slate-900 mt-1">{k.value}</p>
+              </div>
+              <div className={`p-3 rounded-xl ${k.color}`}>
+                <Icon className="w-6 h-6" />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <h3 className="font-bold text-slate-900 mb-4">Solicitudes Recientes</h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="text-xs text-slate-500 uppercase border-b">
+                <tr>
+                  <th className="py-2 pr-3">Folio</th>
+                  <th className="py-2 pr-3">Título</th>
+                  <th className="py-2 pr-3">Prioridad</th>
+                  <th className="py-2">Estatus</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {solicitudes.slice(0, 5).map((s) => (
+                  <tr key={s.folio} className="hover:bg-slate-50">
+                    <td className="py-2.5 pr-3 font-mono text-xs font-semibold text-blue-600">{s.folio}</td>
+                    <td className="py-2.5 pr-3 font-medium text-slate-800">{s.titulo}</td>
+                    <td className="py-2.5 pr-3">
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
+                        s.prioridad === 'Critica' ? 'bg-red-100 text-red-700' :
+                        s.prioridad === 'Alta' ? 'bg-orange-100 text-orange-700' :
+                        'bg-slate-100 text-slate-700'
+                      }`}>
+                        {s.prioridad}
+                      </span>
+                    </td>
+                    <td className="py-2.5">
+                      <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700">
+                        {s.estatus}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <div className="flex items-center gap-2 mb-4">
+            <AlertTriangle className="w-5 h-5 text-red-500" />
+            <h3 className="font-bold text-slate-900">Alertas de Stock Bajo</h3>
+          </div>
+          {stockBajo.length === 0 ? (
+            <p className="text-sm text-slate-500">Todo el inventario está por encima del mínimo.</p>
+          ) : (
+            <div className="space-y-3">
+              {stockBajo.map((item) => (
+                <div key={item.sku} className="p-3 rounded-lg bg-red-50 border border-red-100">
+                  <p className="text-sm font-semibold text-slate-900">{item.nombre}</p>
+                  <p className="text-xs text-slate-600">{item.sku} · {item.ubicacion}</p>
+                  <p className="text-xs font-bold text-red-700 mt-1">
+                    Stock: {item.stockActual} (Mínimo: {item.stockMinimo})
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+// ===== src/pages/InventarioPage.jsx =====
+function InventarioPage({ inventario, onAddItem }) {
+  const [query, setQuery] = useState('');
+  const [nombre, setNombre] = useState('');
+  const [categoria, setCategoria] = useState('Computo');
+  const [ubicacion, setUbicacion] = useState('Almacen General');
+  const [stockActual, setStockActual] = useState(5);
+  const [stockMinimo, setStockMinimo] = useState(2);
+  const [costoUnitario, setCostoUnitario] = useState(1000);
+
+  const filtered = inventario.filter(
+    (i) =>
+      i.nombre.toLowerCase().includes(query.toLowerCase()) ||
+      i.sku.toLowerCase().includes(query.toLowerCase()) ||
+      i.categoria.toLowerCase().includes(query.toLowerCase())
+  );
+
+  const handleAdd = (e) => {
+    e.preventDefault();
+    if (!nombre.trim()) return;
+    onAddItem({
+      sku: `INV-${String(inventario.length + 1).padStart(3, '0')}`,
+      nombre,
+      categoria,
+      ubicacion,
+      stockActual: Number(stockActual),
+      stockMinimo: Number(stockMinimo),
+      estado: 'Disponible',
+      costoUnitario: Number(costoUnitario),
+    });
+    setNombre('');
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-2xl font-bold text-slate-900">Catálogo de Inventario</h2>
+        <p className="text-sm text-slate-500">Control de existencias, ubicaciones y costos unitarios.</p>
+      </div>
+
+      <form onSubmit={handleAdd} className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
+        <div className="md:col-span-2">
+          <label className="block text-xs font-semibold text-slate-600 mb-1">Nombre del equipo / artículo</label>
+          <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej. Router Mikrotik" className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-slate-600 mb-1">Categoría</label>
+          <select value={categoria} onChange={(e) => setCategoria(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+            <option>Computo</option>
+            <option>Redes</option>
+            <option>Perifericos</option>
+            <option>Herramientas</option>
+            <option>Energia</option>
+          </select>
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-slate-600 mb-1">Stock</label>
+          <input type="number" value={stockActual} onChange={(e) => setStockActual(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-slate-600 mb-1">Costo (MXN)</label>
+          <input type="number" value={costoUnitario} onChange={(e) => setCostoUnitario(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+        </div>
+        <button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold inline-flex items-center justify-center gap-1">
+          <Plus className="w-4 h-4" /> Agregar
+        </button>
+      </form>
+
+      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <div className="relative max-w-sm mb-4">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar por SKU, equipo o categoría..."
+            className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm"
+          />
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm text-left">
+            <thead className="text-xs text-slate-500 uppercase border-b">
+              <tr>
+                <th className="py-2 pr-3">SKU</th>
+                <th className="py-2 pr-3">Equipo</th>
+                <th className="py-2 pr-3">Categoría</th>
+                <th className="py-2 pr-3">Ubicación</th>
+                <th className="py-2 pr-3">Stock</th>
+                <th className="py-2 pr-3">Estado</th>
+                <th className="py-2">Costo Unitario</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filtered.map((item) => (
+                <tr key={item.sku} className="hover:bg-slate-50">
+                  <td className="py-2.5 pr-3 font-mono text-xs font-semibold">{item.sku}</td>
+                  <td className="py-2.5 pr-3 font-medium">{item.nombre}</td>
+                  <td className="py-2.5 pr-3">{item.categoria}</td>
+                  <td className="py-2.5 pr-3 text-slate-500">{item.ubicacion}</td>
+                  <td className="py-2.5 pr-3 font-bold">
+                    <span className={item.stockActual <= item.stockMinimo ? 'text-red-600' : 'text-emerald-600'}>
+                      {item.stockActual}
+                    </span>
+                    <span className="text-xs text-slate-400"> / min {item.stockMinimo}</span>
+                  </td>
+                  <td className="py-2.5 pr-3">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">{item.estado}</span>
+                  </td>
+                  <td className="py-2.5">${item.costoUnitario.toLocaleString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+// ===== src/pages/SolicitudesPage.jsx =====
+function SolicitudesPage({ solicitudes, inventario, currentUser, onCreateSolicitud }) {
+  const [titulo, setTitulo] = useState('');
+  const [tipo, setTipo] = useState('Prestamo');
+  const [skuRef, setSkuRef] = useState(inventario[0]?.sku || 'INV-001');
+  const [cantidad, setCantidad] = useState(1);
+  const [prioridad, setPrioridad] = useState('Media');
+  const [descripcion, setDescripcion] = useState('');
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!titulo.trim()) return;
+    const nextNum = String(solicitudes.length + 1).padStart(3, '0');
+    onCreateSolicitud({
+      folio: `SOL-2026-${nextNum}`,
+      titulo,
+      tipo,
+      descripcion,
+      solicitante: currentUser.email,
+      asignado: 'Sin asignar',
+      skuRef,
+      cantidad: Number(cantidad),
+      prioridad,
+      estatus: 'Pendiente',
+      fechaCreacion: new Date().toISOString().slice(0, 10),
+      fechaLimite: '2026-12-10',
+    });
+    setTitulo('');
+    setDescripcion('');
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-2xl font-bold text-slate-900">Módulo C: Solicitudes y Peticiones</h2>
+        <p className="text-sm text-slate-500">Registra préstamos, reportes de falla, mantenimientos o servicios de inventario.</p>
+      </div>
+
+      <form onSubmit={handleSubmit} className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h3 className="font-bold text-slate-900">Nueva Solicitud</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Título de la petición</label>
+            <input
+              value={titulo}
+              onChange={(e) => setTitulo(e.target.value)}
+              placeholder="Ej. Préstamo de proyector para sala de juntas"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Tipo de petición</label>
+            <select value={tipo} onChange={(e) => setTipo(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+              <option>Prestamo</option>
+              <option>Reporte Falla</option>
+              <option>Mantenimiento</option>
+              <option>Servicio</option>
+              <option>Reposicion</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Equipo / SKU</label>
+            <select value={skuRef} onChange={(e) => setSkuRef(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+              {inventario.map((i) => (
+                <option key={i.sku} value={i.sku}>
+                  {i.sku} - {i.nombre}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Cantidad</label>
+              <input type="number" min="1" value={cantidad} onChange={(e) => setCantidad(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Prioridad</label>
+              <select value={prioridad} onChange={(e) => setPrioridad(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                <option>Baja</option>
+                <option>Media</option>
+                <option>Alta</option>
+                <option>Critica</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-slate-600 mb-1">Descripción detallada</label>
+          <textarea
+            rows="3"
+            value={descripcion}
+            onChange={(e) => setDescripcion(e.target.value)}
+            placeholder="Describe el motivo, falla o requerimiento..."
+            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+          />
+        </div>
+
+        <button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-lg text-sm font-semibold inline-flex items-center gap-2">
+          <Send className="w-4 h-4" /> Registrar Solicitud
+        </button>
+      </form>
+
+      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <h3 className="font-bold text-slate-900 mb-4">Listado de Solicitudes ({solicitudes.length})</h3>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm text-left">
+            <thead className="text-xs text-slate-500 uppercase border-b">
+              <tr>
+                <th className="py-2 pr-3">Folio</th>
+                <th className="py-2 pr-3">Tipo</th>
+                <th className="py-2 pr-3">Título</th>
+                <th className="py-2 pr-3">SKU</th>
+                <th className="py-2 pr-3">Prioridad</th>
+                <th className="py-2">Estatus</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {solicitudes.map((s) => (
+                <tr key={s.folio} className="hover:bg-slate-50">
+                  <td className="py-2.5 pr-3 font-mono text-xs font-semibold text-blue-600">{s.folio}</td>
+                  <td className="py-2.5 pr-3">{s.tipo}</td>
+                  <td className="py-2.5 pr-3 font-medium">{s.titulo}</td>
+                  <td className="py-2.5 pr-3 font-mono text-xs">{s.skuRef} (x{s.cantidad})</td>
+                  <td className="py-2.5 pr-3">{s.prioridad}</td>
+                  <td className="py-2.5">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700">{s.estatus}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+// ===== src/pages/SeguimientoPage.jsx =====
+function SeguimientoPage({ solicitudes, seguimiento, currentUser, onAddComment }) {
+  const [selectedFolio, setSelectedFolio] = useState(solicitudes[0]?.folio || '');
+  const [comentario, setComentario] = useState('');
+  const [nuevoEstatus, setNuevoEstatus] = useState('En Proceso');
+
+  const currentSol = solicitudes.find((s) => s.folio === selectedFolio);
+  const comentariosFolio = seguimiento.filter((c) => c.folio === selectedFolio);
+
+  const handleComment = (e) => {
+    e.preventDefault();
+    if (!comentario.trim() || !currentSol) return;
+    onAddComment(
+      {
+        id: `SEG-${String(seguimiento.length + 1).padStart(3, '0')}`,
+        folio: selectedFolio,
+        autor: currentUser.email,
+        estatusAnterior: currentSol.estatus,
+        estatusNuevo: nuevoEstatus,
+        comentario,
+        interno: false,
+        fecha: new Date().toISOString().replace('T', ' ').slice(0, 16),
+      },
+      nuevoEstatus
+    );
+    setComentario('');
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-2xl font-bold text-slate-900">Módulo D: Seguimiento y Comentarios</h2>
+        <p className="text-sm text-slate-500">Consulta el estatus en tiempo real y registra avances por folio.</p>
+      </div>
+
+      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-wrap items-center gap-4">
+        <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+          <Search className="w-4 h-4 text-blue-600" /> Seleccionar Folio:
+        </div>
+        <select
+          value={selectedFolio}
+          onChange={(e) => setSelectedFolio(e.target.value)}
+          className="px-3 py-2 border border-slate-300 rounded-lg text-sm min-w-[280px]"
+        >
+          {solicitudes.map((s) => (
+            <option key={s.folio} value={s.folio}>
+              {s.folio} — {s.titulo} ({s.estatus})
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {currentSol && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <h3 className="font-bold text-slate-900">Detalle de Solicitud</h3>
+            <p className="text-xs font-mono text-blue-600 font-bold">{currentSol.folio}</p>
+            <p className="font-semibold text-slate-900">{currentSol.titulo}</p>
+            <p className="text-sm text-slate-600">{currentSol.descripcion}</p>
+            <div className="pt-3 border-t text-xs space-y-1.5 text-slate-600">
+              <p><strong>Estatus actual:</strong> {currentSol.estatus}</p>
+              <p><strong>Prioridad:</strong> {currentSol.prioridad}</p>
+              <p><strong>Solicitante:</strong> {currentSol.solicitante}</p>
+              <p><strong>Asignado a:</strong> {currentSol.asignado}</p>
+              <p><strong>SKU / Cantidad:</strong> {currentSol.skuRef} (x{currentSol.cantidad})</p>
+            </div>
+          </div>
+
+          <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-5">
+            <h3 className="font-bold text-slate-900">Línea de Tiempo y Comentarios</h3>
+            <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
+              {comentariosFolio.length === 0 ? (
+                <p className="text-sm text-slate-400">Sin comentarios registrados para este folio.</p>
+              ) : (
+                comentariosFolio.map((c) => (
+                  <div key={c.id} className="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
+                    <div className="flex justify-between text-xs text-slate-500 mb-1">
+                      <span className="font-semibold text-slate-700">{c.autor}</span>
+                      <span>{c.fecha}</span>
+                    </div>
+                    <p className="text-sm text-slate-800">{c.comentario}</p>
+                    <p className="text-xs text-blue-600 mt-1">
+                      Estatus: {c.estatusAnterior} → <strong>{c.estatusNuevo}</strong>
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <form onSubmit={handleComment} className="pt-4 border-t space-y-3">
+              <div className="flex flex-wrap gap-3 items-center">
+                <label className="text-xs font-semibold text-slate-600">Actualizar estatus a:</label>
+                <select value={nuevoEstatus} onChange={(e) => setNuevoEstatus(e.target.value)} className="px-3 py-1.5 border border-slate-300 rounded-lg text-sm">
+                  <option>Pendiente</option>
+                  <option>En Revision</option>
+                  <option>En Proceso</option>
+                  <option>Completada</option>
+                  <option>Rechazada</option>
+                </select>
+              </div>
+              <textarea
+                rows="2"
+                value={comentario}
+                onChange={(e) => setComentario(e.target.value)}
+                placeholder="Escribe una actualización o nota de seguimiento..."
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+              />
+              <button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-2">
+                <MessageSquarePlus className="w-4 h-4" /> Publicar Seguimiento
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+// ===== src/pages/AdminPage.jsx =====
+function AdminPage({ solicitudes, users, historial, onAdminUpdate }) {
+  const tecnicos = users.filter((u) => u.rol !== 'Solicitante');
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-2">
+        <ShieldCheck className="w-6 h-6 text-blue-600" />
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900">Módulo E: Administración</h2>
+          <p className="text-sm text-slate-500">Asignación de responsables, priorización y bitácora de auditoría.</p>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <h3 className="font-bold text-slate-900 mb-4">Gestión de Asignación y Prioridades</h3>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm text-left">
+            <thead className="text-xs text-slate-500 uppercase border-b">
+              <tr>
+                <th className="py-2 pr-3">Folio</th>
+                <th className="py-2 pr-3">Título</th>
+                <th className="py-2 pr-3">Responsable Asignado</th>
+                <th className="py-2 pr-3">Prioridad</th>
+                <th className="py-2">Estatus</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {solicitudes.map((s) => (
+                <tr key={s.folio}>
+                  <td className="py-2.5 pr-3 font-mono text-xs font-semibold text-blue-600">{s.folio}</td>
+                  <td className="py-2.5 pr-3 font-medium">{s.titulo}</td>
+                  <td className="py-2.5 pr-3">
+                    <select
+                      value={s.asignado}
+                      onChange={(e) => onAdminUpdate(s.folio, 'asignado', e.target.value, 'Asignacion')}
+                      className="px-2 py-1 border border-slate-300 rounded text-xs"
+                    >
+                      <option value="Sin asignar">Sin asignar</option>
+                      {tecnicos.map((t) => (
+                        <option key={t.email} value={t.email}>
+                          {t.nombre} ({t.rol})
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="py-2.5 pr-3">
+                    <select
+                      value={s.prioridad}
+                      onChange={(e) => onAdminUpdate(s.folio, 'prioridad', e.target.value, 'Cambio Prioridad')}
+                      className="px-2 py-1 border border-slate-300 rounded text-xs"
+                    >
+                      <option>Baja</option>
+                      <option>Media</option>
+                      <option>Alta</option>
+                      <option>Critica</option>
+                    </select>
+                  </td>
+                  <td className="py-2.5">
+                    <select
+                      value={s.estatus}
+                      onChange={(e) => onAdminUpdate(s.folio, 'estatus', e.target.value, 'Cambio Estatus')}
+                      className="px-2 py-1 border border-slate-300 rounded text-xs"
+                    >
+                      <option>Pendiente</option>
+                      <option>En Revision</option>
+                      <option>En Proceso</option>
+                      <option>Completada</option>
+                      <option>Rechazada</option>
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <div className="flex items-center gap-2 mb-4">
+          <History className="w-5 h-5 text-slate-600" />
+          <h3 className="font-bold text-slate-900">Historial de Cambios Administrativos</h3>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm text-left">
+            <thead className="text-xs text-slate-500 uppercase border-b">
+              <tr>
+                <th className="py-2 pr-3">Fecha</th>
+                <th className="py-2 pr-3">Folio</th>
+                <th className="py-2 pr-3">Acción</th>
+                <th className="py-2 pr-3">Anterior → Nuevo</th>
+                <th className="py-2">Admin</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {historial.map((h) => (
+                <tr key={h.id}>
+                  <td className="py-2 pr-3 text-xs text-slate-500">{h.fecha}</td>
+                  <td className="py-2 pr-3 font-mono text-xs font-semibold">{h.folio}</td>
+                  <td className="py-2 pr-3 font-medium">{h.accion}</td>
+                  <td className="py-2 pr-3 text-xs">
+                    {h.valorAnterior} → <strong className="text-blue-700">{h.valorNuevo}</strong>
+                  </td>
+                  <td className="py-2 text-xs text-slate-500">{h.admin}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+// ===== src/pages/ReportesPage.jsx =====
+function ReportesPage({ metricas, inventario, solicitudes }) {
+  const valorTotal = inventario.reduce((acc, i) => acc + i.stockActual * i.costoUnitario, 0);
+  const slaPromedio = (metricas.reduce((acc, m) => acc + m.sla, 0) / metricas.length).toFixed(1);
+  const horasPromedio = (metricas.reduce((acc, m) => acc + m.horasPromedio, 0) / metricas.length).toFixed(1);
+
+  const porEstatus = ['Pendiente', 'En Revision', 'En Proceso', 'Completada', 'Rechazada'].map((est) => ({
+    label: est,
+    count: solicitudes.filter((s) => s.estatus === est).length,
+  }));
+  const maxCount = Math.max(...porEstatus.map((e) => e.count), 1);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-2">
+        <BarChart3 className="w-6 h-6 text-blue-600" />
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900">Módulo F: Reportes e Indicadores</h2>
+          <p className="text-sm text-slate-500">Métricas operativas, cumplimiento SLA y gráficas de desempeño.</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold uppercase">
+            <DollarSign className="w-4 h-4 text-emerald-600" /> Valor Total Inventario
+          </div>
+          <p className="text-3xl font-bold text-slate-900 mt-2">${valorTotal.toLocaleString()} MXN</p>
+        </div>
+        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold uppercase">
+            <TrendingUp className="w-4 h-4 text-blue-600" /> Cumplimiento SLA Promedio
+          </div>
+          <p className="text-3xl font-bold text-slate-900 mt-2">{slaPromedio}%</p>
+        </div>
+        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold uppercase">
+            <Clock className="w-4 h-4 text-amber-600" /> Tiempo Promedio Atención
+          </div>
+          <p className="text-3xl font-bold text-slate-900 mt-2">{horasPromedio} hrs</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <h3 className="font-bold text-slate-900 mb-4">Distribución de Solicitudes por Estatus</h3>
+          <div className="space-y-3">
+            {porEstatus.map((row) => (
+              <div key={row.label}>
+                <div className="flex justify-between text-xs font-medium text-slate-700 mb-1">
+                  <span>{row.label}</span>
+                  <span>{row.count}</span>
+                </div>
+                <div className="w-full bg-slate-100 h-3 rounded-full overflow-hidden">
+                  <div
+                    className="bg-blue-600 h-3 rounded-full transition-all"
+                    style={{ width: `${(row.count / maxCount) * 100}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <h3 className="font-bold text-slate-900 mb-4">Histórico de Métricas por Departamento</h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead className="text-slate-500 uppercase border-b">
+                <tr>
+                  <th className="py-2 pr-2">Periodo</th>
+                  <th className="py-2 pr-2">Departamento</th>
+                  <th className="py-2 pr-2">Completadas</th>
+                  <th className="py-2 pr-2">SLA %</th>
+                  <th className="py-2">Hrs Prom.</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {metricas.map((m, idx) => (
+                  <tr key={idx}>
+                    <td className="py-2 pr-2 font-mono">{m.periodo}</td>
+                    <td className="py-2 pr-2 font-medium">{m.departamento}</td>
+                    <td className="py-2 pr-2">{m.completadas}/{m.total}</td>
+                    <td className="py-2 pr-2 font-semibold text-emerald-700">{m.sla}%</td>
+                    <td className="py-2">{m.horasPromedio}h</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+// ===== src/App.jsx =====
+function App() {
+  const [users, setUsers] = useLocalStorage('inventorypro_users_v1', initialUsers);
+  const [currentUser, setCurrentUser] = useLocalStorage('inventorypro_currentUser_v1', null);
+  const [activeModule, setActiveModule] = useState('dashboard');
+
+  const [inventario, setInventario] = useLocalStorage('inventorypro_inventario_v1', initialInventario);
+  const [solicitudes, setSolicitudes] = useLocalStorage('inventorypro_solicitudes_v1', initialSolicitudes);
+  const [seguimiento, setSeguimiento] = useLocalStorage('inventorypro_seguimiento_v1', initialSeguimiento);
+  const [historial, setHistorial] = useLocalStorage('inventorypro_historial_v1', initialHistorial);
+  const [metricas] = useState(initialMetricas);
+
+  const handleResetData = () => {
+    setUsers(initialUsers);
+    setInventario(initialInventario);
+    setSolicitudes(initialSolicitudes);
+    setSeguimiento(initialSeguimiento);
+    setHistorial(initialHistorial);
+    const matchingInitial = initialUsers.find((u) => u.email === currentUser?.email);
+    setCurrentUser(matchingInitial || initialUsers[0]);
+  };
+
+  const handleLogin = (user) => {
+    setCurrentUser(user);
+    setActiveModule('dashboard');
+  };
+
+  const handleRegister = (newUser) => {
+    setUsers((prev) => [...prev, newUser]);
+    setCurrentUser(newUser);
+    setActiveModule('dashboard');
+  };
+
+  if (!currentUser) {
+    return (
+      <AuthPage
+        users={users}
+        onLogin={handleLogin}
+        onRegister={handleRegister}
+      />
+    );
+  }
+
+  const handleUpdateUser = (updated) => {
+    setCurrentUser(updated);
+    setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+  };
+
+  const handleCreateSolicitud = (sol) => {
+    setSolicitudes((prev) => [sol, ...prev]);
+  };
+
+  const handleAddComment = (newSeg, nuevoEstatus) => {
+    setSeguimiento((prev) => [...prev, newSeg]);
+    setSolicitudes((prev) =>
+      prev.map((s) =>
+        s.folio === newSeg.folio ? { ...s, estatus: nuevoEstatus } : s
+      )
+    );
+  };
+
+  const handleAdminUpdate = (folio, field, newValue, accionLabel) => {
+    const target = solicitudes.find((s) => s.folio === folio);
+    if (!target) return;
+    const oldValue = target[field];
+
+    setSolicitudes((prev) =>
+      prev.map((s) => (s.folio === folio ? { ...s, [field]: newValue } : s))
+    );
+
+    setHistorial((prev) => [
+      {
+        id: `LOG-${String(prev.length + 1).padStart(3, '0')}`,
+        folio,
+        admin: currentUser.email,
+        accion: accionLabel,
+        valorAnterior: oldValue,
+        valorNuevo: newValue,
+        motivo: 'Actualización desde panel de administración',
+        fecha: new Date().toISOString().replace('T', ' ').slice(0, 16),
+      },
+      ...prev,
+    ]);
+  };
+
+  return (
+    <div className="flex min-h-screen bg-slate-50">
+      <Sidebar
+        activeModule={activeModule}
+        setActiveModule={setActiveModule}
+        currentUser={currentUser}
+        onLogout={() => setCurrentUser(null)}
+      />
+
+      <main className="flex-1 p-6 md:p-8 overflow-y-auto">
+        {activeModule === 'dashboard' && (
+          <DashboardPage
+            solicitudes={solicitudes}
+            inventario={inventario}
+            onNavigate={setActiveModule}
+          />
+        )}
+        {activeModule === 'inventario' && (
+          <InventarioPage
+            inventario={inventario}
+            onAddItem={(item) => setInventario((prev) => [item, ...prev])}
+          />
+        )}
+        {activeModule === 'solicitudes' && (
+          <SolicitudesPage
+            solicitudes={solicitudes}
+            inventario={inventario}
+            currentUser={currentUser}
+            onCreateSolicitud={handleCreateSolicitud}
+          />
+        )}
+        {activeModule === 'seguimiento' && (
+          <SeguimientoPage
+            solicitudes={solicitudes}
+            seguimiento={seguimiento}
+            currentUser={currentUser}
+            onAddComment={handleAddComment}
+          />
+        )}
+        {activeModule === 'admin' && (
+          <AdminPage
+            solicitudes={solicitudes}
+            users={users}
+            historial={historial}
+            onAdminUpdate={handleAdminUpdate}
+          />
+        )}
+        {activeModule === 'reportes' && (
+          <ReportesPage
+            metricas={metricas}
+            inventario={inventario}
+            solicitudes={solicitudes}
+          />
+        )}
+        {activeModule === 'perfil' && (
+          <PerfilPage
+            currentUser={currentUser}
+            onUpdateUser={handleUpdateUser}
+            onResetData={handleResetData}
+          />
+        )}
+      </main>
+    </div>
+  );
+}
+
+      const root = ReactDOM.createRoot(document.getElementById('root'));
+      root.render(
+        <React.StrictMode>
+          <App />
+        </React.StrictMode>
+      );
+    </script>
+  </body>
+</html>
